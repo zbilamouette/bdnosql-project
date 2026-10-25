@@ -3,18 +3,163 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Projet NoSQL</title>
+  <title>SwiftLink — Raccourcisseur d'URL</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    h1 { margin-bottom: .25rem; }
-    form { display: grid; gap: .75rem; max-width: 500px; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
-    input, textarea { padding: .5rem; font: inherit; border: 1px solid #ccc; border-radius: 4px; }
-    button { padding: .6rem; font: inherit; background: #2563eb; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
-    .stores { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    th, td { border: 1px solid #ddd; padding: .4rem; text-align: left; vertical-align: top; }
-    th { background: #f3f4f6; }
-    pre { background: #f3f4f6; padding: .5rem; border-radius: 4px; font-size: .8rem; white-space: pre-wrap; margin: 0 0 .5rem; }
+    :root {
+      --bg: #fbfbfb;
+      --surface: #ffffff;
+      --border: #e8e8e8;
+      --border-hover: #d1d1d1;
+      --text: #171717;
+      --text-muted: #737373;
+      --text-subtle: #a3a3a3;
+      --primary: #171717;
+      --primary-hover: #262626;
+      --primary-text: #ffffff;
+      --badge-bg: #f5f5f5;
+      --badge-text: #525252;
+      --pg-badge-bg: #eff6ff;
+      --pg-badge-text: #1d4ed8;
+      --redis-badge-bg: #fef2f2;
+      --redis-badge-text: #b91c1c;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --success-text: #166534;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --radius: 8px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0d0e;
+        --surface: #141618;
+        --border: #24272b;
+        --border-hover: #373b41;
+        --text: #ededed;
+        --text-muted: #8c8f94;
+        --text-subtle: #575b61;
+        --primary: #ededed;
+        --primary-hover: #ffffff;
+        --primary-text: #0c0d0e;
+        --badge-bg: #1c1f23;
+        --badge-text: #a8abb2;
+        --pg-badge-bg: #13233a;
+        --pg-badge-text: #60a5fa;
+        --redis-badge-bg: #2d1519;
+        --redis-badge-text: #f87171;
+        --success-bg: #0f291e;
+        --success-border: #1a4a35;
+        --success-text: #4ade80;
+        --error-bg: #2b1417;
+        --error-border: #4d1c22;
+        --error-text: #f87171;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      padding: 0;
+      margin: 0;
+    }
+
+    /* Bandeau d'alerte en haut de page */
+    .top-banner {
+      width: 100%;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      font-size: 13px;
+      animation: slideDown 0.18s ease-out;
+    }
+
+    @keyframes slideDown {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .top-banner-success {
+      background: var(--success-bg);
+      border-bottom-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .top-banner-error {
+      background: var(--error-bg);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .top-banner-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .top-banner-message {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .top-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-banner {
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      color: inherit;
+      background: rgba(0, 0, 0, 0.05);
+      border: 1px solid currentColor;
+      padding: 3px 10px;
+      border-radius: 4px;
+      text-decoration: none;
+      cursor: pointer;
+      opacity: 0.9;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    .btn-banner:hover {
+      opacity: 1;
+      background: rgba(0, 0, 0, 0.12);
+    }
+
+    .btn-banner-close {
+      color: inherit;
+      text-decoration: none;
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.6;
+      padding: 4px 6px;
+    }
+
+    .btn-banner-close:hover {
+      opacity: 1;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+
   </style>
 </head>
 <body>
