@@ -93,4 +93,51 @@ ZREVRANGE popular_urls 0 -1 WITHSCORES
 ```
 > **Constat** : Dès qu'un utilisateur clique sur un lien court (`/r/<slug>`), Redis incrémente instantanément le compteur en mémoire via `INCR` sans impacter les performances de la base SQL.
 
-Sur le serveur : copier `.env.example` en `.env`, changer les mots de passe, puis `docker compose up -d --build`. Les bases ne sont pas exposées sur Internet, seul le port de l'API l'est.
+---
+
+### Résistance au Redémarrage
+
+Les deux bases utilisent des volumes Docker nommés (`pg18_data` et `redis_data` avec persistance AOF activée) :
+```bash
+# Arrêter les conteneurs
+docker compose down
+
+# Relancer
+docker compose up -d
+```
+Les données restent intactes. Pour réinitialiser complètement l'environnement, utilisez `docker compose down -v`.
+
+---
+
+## 📡 API REST
+
+| Méthode | Route | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Interface web complète avec formulaire et dashboard interactif |
+| `POST` | `/api/links` | Crée un lien court (JSON : `target_url`, `title`, `custom_slug`) |
+| `GET` | `/api/links` | Retourne la liste consolidée (PostgreSQL) et les métriques de clics (Redis) |
+| `GET` | `/r/{slug}` | Redirection HTTP 307 ultra-rapide vers l'URL d'origine (+ incrément clic) |
+| `GET` | `/health` | Diagnostic de connectivité aux deux bases de données |
+| `GET` | `/docs` | Documentation interactive Swagger / OpenAPI |
+
+---
+
+## 🌐 Déploiement sur Serveur (VPS)
+
+Pour déployer sur un serveur distant (ex. VPS Debian/Ubuntu) :
+
+1. Cloner le dépôt sur le serveur :
+   ```bash
+   git clone <url-du-repo> /opt/swiftlink
+   cd /opt/swiftlink
+   ```
+2. Créer le fichier d'environnement :
+   ```bash
+   cp .env.example .env
+   nano .env # Personnalisez vos mots de passe et BASE_URL (ex: https://nosql.votredomaine.fr)
+   ```
+3. Lancer en tâche de fond :
+   ```bash
+   docker compose up -d --build
+   ```
+4. Seul le port HTTP de l'API (8000) est exposé. Configurez un reverse proxy Nginx ou Caddy avec HTTPS (Let's Encrypt) pour pointer sur le port 8000.
