@@ -526,37 +526,106 @@
   </style>
 </head>
 <body>
-  <h1>Projet NoSQL</h1>
-  <p>Chaque envoi est enregistré dans <strong>PostgreSQL</strong> et dans <strong>MongoDB</strong>.</p>
-
-  <form method="post" action="/submit">
-    <input name="name" placeholder="Nom" required maxlength="100">
-    <input name="email" type="email" placeholder="Email" required maxlength="200">
-    <textarea name="message" placeholder="Message" rows="4" required maxlength="2000"></textarea>
-    <button type="submit">Envoyer</button>
-  </form>
-
-  <div class="stores">
-    <section>
-      <h2>PostgreSQL <small>(table submissions)</small></h2>
-      <table>
-        <tr><th>id</th><th>Nom</th><th>Email</th><th>Message</th></tr>
-        {% for r in pg_rows %}
-        <tr><td>{{ r.id }}</td><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.message }}</td></tr>
-        {% else %}
-        <tr><td colspan="4">Aucune donnée</td></tr>
-        {% endfor %}
-      </table>
-    </section>
-
-    <section>
-      <h2>MongoDB <small>(collection submissions)</small></h2>
-      {% for d in mongo_docs %}
-      <pre>{ _id: "{{ d._id }}", pg_id: {{ d.pg_id }}, name: "{{ d.name }}", email: "{{ d.email }}", message: "{{ d.message }}" }</pre>
-      {% else %}
-      <p>Aucune donnée</p>
-      {% endfor %}
-    </section>
+  <!-- Bandeaux d'alerte en haut de page -->
+  {% if success %}
+  <div class="top-banner top-banner-success">
+    <div class="top-banner-inner">
+      <div class="top-banner-message">
+        <span>✓ <strong>Lien créé avec succès :</strong></span>
+        <a href="/r/{{ success }}" target="_blank" style="color: inherit; font-family: var(--font-mono); font-weight: 600;">
+          {{ base_url }}/r/{{ success }}
+        </a>
+      </div>
+      <div class="top-banner-actions">
+        <button
+          onclick="navigator.clipboard.writeText('{{ base_url }}/r/{{ success }}'); this.textContent = 'Copié !'; setTimeout(() => this.textContent = 'Copier', 1500);"
+          class="btn-banner"
+        >Copier</button>
+        <a href="/r/{{ success }}" target="_blank" class="btn-banner">Tester la redirection ↗</a>
+        <a href="/" class="btn-banner-close" title="Fermer ce bandeau">✕</a>
+      </div>
+    </div>
   </div>
+  {% endif %}
+
+  {% if error %}
+  <div class="top-banner top-banner-error">
+    <div class="top-banner-inner">
+      <div class="top-banner-message">
+        <span>⚠️ <strong>Erreur :</strong> {{ error }}</span>
+      </div>
+      <div class="top-banner-actions">
+        <a href="/" class="btn-banner-close" title="Fermer ce bandeau">✕</a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="container">
+
+    <!-- Top Navigation -->
+    <header>
+      <div class="brand">
+        <span class="brand-title">SwiftLink</span>
+        <span class="brand-pill">PostgreSQL 18 · Redis 8</span>
+      </div>
+      <nav>
+        <a href="/docs" target="_blank">Swagger /docs</a>
+        <a href="/health" target="_blank">Santé /health</a>
+      </nav>
+    </header>
+
+    <!-- Header Description -->
+    <div class="intro">
+      <h2>Raccourcisseur d'URL & Analytics</h2>
+      <p>Persistance relationnelle ACID dans PostgreSQL, redirection rapide et compteurs atomiques dans Redis.</p>
+    </div>
+
+    <!-- Creation Card Form -->
+    <div class="card">
+      <form method="post" action="/submit">
+        <div class="form-group">
+          <label for="target_url">URL cible *</label>
+          <input
+            type="url"
+            id="target_url"
+            name="target_url"
+            placeholder="https://example.com/mon-article"
+            required
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="form-row form-group">
+          <div>
+            <label for="title">Titre ou libellé (optionnel)</label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              placeholder="Ex : Documentation PostgreSQL"
+              autocomplete="off"
+            >
+          </div>
+          <div>
+            <label for="custom_slug">Slug personnalisé (optionnel)</label>
+            <input
+              type="text"
+              id="custom_slug"
+              name="custom_slug"
+              placeholder="Ex : doc-pg"
+              autocomplete="off"
+            >
+            <div class="form-hint">Laisser vide pour générer un slug court automatique.</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+          <button type="submit" class="btn-submit">Raccourcir l'URL</button>
+        </div>
+      </form>
+    </div>
+
+</div>
 </body>
 </html>
