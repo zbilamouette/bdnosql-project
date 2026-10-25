@@ -51,32 +51,46 @@ L'application démarre et initialise automatiquement les tables et connexions :
 
 ---
 
-Terminal 1 — PostgreSQL :
+## 🔍 Vérifier la Persistance (Démo Soutenance)
 
+Pour valider l'évaluation, ouvrez **deux terminaux distincts** pour vous connecter à chacun des moteurs de stockage.
+
+### Terminal 1 — PostgreSQL (Relationnel ACID)
+
+Connectez-vous au conteneur PostgreSQL :
 ```bash
 docker compose exec postgres psql -U app -d nosql
-SELECT * FROM submissions;
 ```
 
-Terminal 2 — MongoDB :
+Puis exécutez la requête SQL :
+```sql
+SELECT id, slug, target_url, created_at FROM urls;
+```
+> **Constat** : Chaque lien créé via le formulaire y est enregistré avec son identifiant unique auto-incrémenté et son horodatage de création.
 
+---
+
+### Terminal 2 — Redis (NoSQL / En Mémoire)
+
+Connectez-vous au conteneur Redis :
 ```bash
-docker compose exec mongo mongosh -u app -p app --authenticationDatabase admin nosql
-db.submissions.find()
+docker compose exec redis redis-cli
 ```
 
-Les données survivent à un `docker compose down` puis `docker compose up` (volumes nommés). `docker compose down -v` les supprime.
+Interrogez les clés, compteurs et classements :
+```redis
+# 1. Lister les clés en cache
+KEYS *
 
-## API
+# 2. Vérifier la valeur d'une redirection en cache
+GET url:<votre_slug>
 
-| Méthode | Route               | Description                          |
-|---------|---------------------|--------------------------------------|
-| GET     | `/`                 | Formulaire + données des deux bases  |
-| POST    | `/api/submissions`  | Crée une entrée (JSON `name`, `email`, `message`) |
-| GET     | `/api/submissions`  | Liste les entrées des deux bases     |
-| GET     | `/health`           | État des connexions                  |
-| GET     | `/docs`             | Documentation Swagger                |
+# 3. Consulter le compteur atomique de clics pour ce lien
+GET clicks:<votre_slug>
 
-## Déploiement
+# 4. Consulter le classement des liens les plus visités (Sorted Set)
+ZREVRANGE popular_urls 0 -1 WITHSCORES
+```
+> **Constat** : Dès qu'un utilisateur clique sur un lien court (`/r/<slug>`), Redis incrémente instantanément le compteur en mémoire via `INCR` sans impacter les performances de la base SQL.
 
 Sur le serveur : copier `.env.example` en `.env`, changer les mots de passe, puis `docker compose up -d --build`. Les bases ne sont pas exposées sur Internet, seul le port de l'API l'est.
