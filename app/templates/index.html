@@ -626,6 +626,93 @@
       </form>
     </div>
 
+    <!-- Metrics strip -->
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-label">PostgreSQL</div>
+        <div class="metric-value">{{ dashboard.total_links }}</div>
+        <div class="metric-sub">Liens enregistrés durablement</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Redis</div>
+        <div class="metric-value">{{ dashboard.total_clicks }}</div>
+        <div class="metric-sub">Clics atomiques comptabilisés</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Top Lien (Sorted Set)</div>
+        <div class="metric-value" style="font-size: 16px; margin-top: 8px;">
+          {% if dashboard.popular_links and dashboard.popular_links|length > 0 %}
+            {{ dashboard.popular_links[0].slug }} ({{ dashboard.popular_links[0].clicks }} clics)
+          {% else %}
+            <span style="color: var(--text-subtle); font-weight: normal;">Aucun clic</span>
+          {% endif %}
+        </div>
+        <div class="metric-sub">Calculé en mémoire vive</div>
+      </div>
+    </div>
+
+    <!-- Consolidated Data Table -->
+    <div class="table-section">
+      <div class="section-header">
+        <span class="section-title">Liens enregistrés & statistiques en direct</span>
+        <span style="font-size: 12px; color: var(--text-muted);">{{ dashboard.links|length }} entrée(s)</span>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Lien court</th>
+              <th>Titre & Cible</th>
+              <th>PostgreSQL</th>
+              <th>Redis (Clics)</th>
+              <th style="text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for link in dashboard.links %}
+            <tr>
+              <td style="color: var(--text-muted); font-family: var(--font-mono); font-size: 12px;">#{{ link.id }}</td>
+              <td>
+                <span class="slug-badge">/r/{{ link.slug }}</span>
+              </td>
+              <td>
+                <div class="link-title">{{ link.title }}</div>
+                <div class="link-target">
+                  <a href="{{ link.target_url }}" target="_blank" rel="noopener">{{ link.target_url }}</a>
+                </div>
+              </td>
+              <td class="date-cell">
+                {{ link.created_at.strftime('%d/%m/%Y %H:%M') }}
+              </td>
+              <td>
+                <span class="clicks-badge">
+                  ⚡ {{ link.clicks }} {{ 'clic' if link.clicks <= 1 else 'clics' }}
+                </span>
+              </td>
+              <td style="text-align: right;">
+                <div class="actions-cell" style="justify-content: flex-end;">
+                  <button
+                    onclick="navigator.clipboard.writeText('{{ base_url }}/r/{{ link.slug }}'); this.textContent = 'Copié !'; setTimeout(() => this.textContent = 'Copier', 1500);"
+                    class="btn-action"
+                  >Copier</button>
+                  <a href="/r/{{ link.slug }}" target="_blank" class="btn-action">Tester ↗</a>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="empty-row">
+                Aucun lien enregistré pour le moment. Remplissez le formulaire ci-dessus pour commencer.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
 </div>
 </body>
 </html>
