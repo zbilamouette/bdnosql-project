@@ -187,37 +187,40 @@
   </style>
 </head>
 <body>
-  <h1>Projet NoSQL</h1>
-  <p>Chaque envoi est enregistré dans <strong>PostgreSQL</strong> et dans <strong>MongoDB</strong>.</p>
+{%- macro icon(name) -%}
+<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if name == 'copy' %}<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>
+  {%- elif name == 'open' %}<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>
+  {%- elif name == 'edit' %}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/>
+  {%- elif name == 'trash' %}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
+  {%- endif %}</svg>
+{%- endmacro %}
+<div class="page">
 
-  <form method="post" action="/submit">
-    <input name="name" placeholder="Nom" required maxlength="100">
-    <input name="email" type="email" placeholder="Email" required maxlength="200">
-    <textarea name="message" placeholder="Message" rows="4" required maxlength="2000"></textarea>
-    <button type="submit">Envoyer</button>
-  </form>
+  <header class="top">
+    <a href="/" class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#000"/><g fill="none" stroke="#f6f4ef" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 12.4 16 10.6a4 4 0 0 1 5.6 5.6l-1.8 1.8"/><path d="M17.8 19.6 16 21.4a4 4 0 0 1-5.6-5.6l1.8-1.8"/><path d="M13.8 18.2 18.2 13.8"/></g></svg>SwiftLink</a>
+    <nav>
+      <a href="/docs">API</a>
+      <a href="/health">Statut</a>
+    </nav>
+  </header>
 
-  <div class="stores">
-    <section>
-      <h2>PostgreSQL <small>(table submissions)</small></h2>
-      <table>
-        <tr><th>id</th><th>Nom</th><th>Email</th><th>Message</th></tr>
-        {% for r in pg_rows %}
-        <tr><td>{{ r.id }}</td><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.message }}</td></tr>
-        {% else %}
-        <tr><td colspan="4">Aucune donnée</td></tr>
-        {% endfor %}
-      </table>
-    </section>
-
-    <section>
-      <h2>MongoDB <small>(collection submissions)</small></h2>
-      {% for d in mongo_docs %}
-      <pre>{ _id: "{{ d._id }}", pg_id: {{ d.pg_id }}, name: "{{ d.name }}", email: "{{ d.email }}", message: "{{ d.message }}" }</pre>
-      {% else %}
-      <p>Aucune donnée</p>
-      {% endfor %}
-    </section>
+  {% if success %}
+  <div class="toast" role="status">
+    <p>Lien créé <code>{{ base_url }}/r/{{ success }}</code></p>
+    <button type="button" class="btn-ghost" data-copy="{{ base_url }}/r/{{ success }}">{{ icon('copy') }}<span>Copier</span></button>
+    <a href="/r/{{ success }}" target="_blank" rel="noopener" class="btn btn-ghost">{{ icon('open') }}<span>Ouvrir</span></a>
+    <a href="/" class="close" aria-label="Fermer">×</a>
   </div>
+  {% endif %}
+
+  {% if error %}
+  <div class="toast is-error" role="alert">
+    <p>{{ error }}</p>
+    <a href="/" class="close" aria-label="Fermer">×</a>
+  </div>
+  {% endif %}
+
+</div>
 </body>
 </html>
