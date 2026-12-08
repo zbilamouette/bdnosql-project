@@ -245,6 +245,79 @@
     </div>
   </form>
 
+  <dl class="stats">
+    <div>
+      <dt>Liens</dt>
+      <dd>{{ dashboard.total_links }}</dd>
+    </div>
+    <div>
+      <dt>Visites</dt>
+      <dd>{{ dashboard.total_clicks }}</dd>
+    </div>
+    <div>
+      <dt>Le plus visité</dt>
+      {% if dashboard.popular_links %}
+      <dd class="small">/r/{{ dashboard.popular_links[0].slug }}</dd>
+      {% else %}
+      <dd class="small zero">—</dd>
+      {% endif %}
+    </div>
+  </dl>
+
+  <section class="links">
+    <h2>Liens</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Adresse courte</th>
+            <th class="col-target">Destination</th>
+            <th class="col-date">Créé le</th>
+            <th class="num">Visites</th>
+            <th><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for link in dashboard.links %}
+          <tr>
+            <td><span class="slug">/r/{{ link.slug }}</span></td>
+            <td class="col-target">
+              <div class="title">{{ link.title }}</div>
+              <a class="target" href="{{ link.target_url }}" target="_blank" rel="noopener">{{ link.target_url }}</a>
+            </td>
+            <td class="date col-date">{{ link.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td class="num{{ ' zero' if link.clicks == 0 }}">{{ link.clicks }}</td>
+            <td>
+              <div class="actions">
+                <button type="button" class="btn-ghost" data-copy="{{ base_url }}/r/{{ link.slug }}">{{ icon('copy') }}<span>Copier</span></button>
+                <a href="/r/{{ link.slug }}" target="_blank" rel="noopener" class="btn btn-ghost">{{ icon('open') }}<span>Ouvrir</span></a>
+                <button type="button" class="btn-ghost btn-icon" aria-label="Modifier /r/{{ link.slug }}" title="Modifier"
+                  data-edit="{{ link.slug }}" data-url="{{ link.target_url }}" data-title="{{ link.title }}">{{ icon('edit') }}</button>
+                <form method="post" action="/links/{{ link.slug }}/delete" data-confirm="Supprimer /r/{{ link.slug }} ?">
+                  <button type="submit" class="btn-ghost btn-icon btn-danger" aria-label="Supprimer /r/{{ link.slug }}" title="Supprimer">{{ icon('trash') }}</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="empty">Aucun lien pour l'instant.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>Vérifier les données dans les deux bases</summary>
+<pre><span class="c"># PostgreSQL</span>
+docker compose exec postgres psql -U app -d nosql -c "SELECT id, slug, target_url, created_at FROM urls;"
+
+<span class="c"># Redis</span>
+docker compose exec redis redis-cli KEYS "url:*"
+docker compose exec redis redis-cli ZREVRANGE popular_urls 0 -1 WITHSCORES</pre>
+  </details>
 </div>
 </body>
 </html>
