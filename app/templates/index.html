@@ -335,6 +335,29 @@ docker compose exec redis redis-cli ZREVRANGE popular_urls 0 -1 WITHSCORES</pre>
 
 </div>
 
+<script>
+  // Demande confirmation avant de supprimer un lien.
+  document.addEventListener('submit', (e) => {
+    const msg = e.target.dataset.confirm;
+    if (msg && !confirm(msg)) e.preventDefault();
+  });
 
+  // L'adresse vient d'un attribut data- et non d'un onclick :
+  // aucune valeur venant de l'URL de la page n'est exécutée.
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    // On ne change que le texte : l'icône reste en place.
+    const text = btn.querySelector('span') || btn;
+    const label = text.textContent;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy);
+      text.textContent = 'Copié';
+    } catch {
+      text.textContent = 'Échec';
+    }
+    setTimeout(() => { text.textContent = label; }, 1500);
+  });
+</script>
 </body>
 </html>
