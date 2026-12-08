@@ -85,20 +85,20 @@ docker compose up -d
 
 Les liens et les compteurs sont toujours là. `docker compose down -v` efface tout.
 
-## 📡 API REST
+## API
 
-| Méthode | Route | Description |
+| Méthode | Route | Rôle |
 | :--- | :--- | :--- |
-| `GET` | `/` | Interface web complète avec formulaire et dashboard interactif |
-| `POST` | `/api/links` | Crée un lien court (JSON : `target_url`, `title`, `custom_slug`) |
-| `GET` | `/api/links` | Retourne la liste consolidée (PostgreSQL) et les métriques de clics (Redis) |
-| `GET` | `/r/{slug}` | Redirection HTTP 307 ultra-rapide vers l'URL d'origine (+ incrément clic) |
-| `GET` | `/health` | Diagnostic de connectivité aux deux bases de données |
-| `GET` | `/docs` | Documentation interactive Swagger / OpenAPI |
+| `GET` | `/` | La page avec le formulaire et la liste des liens |
+| `POST` | `/api/links` | Crée un lien (JSON : `target_url`, `title`, `custom_slug`) |
+| `GET` | `/api/links` | Liste les liens avec leur nombre de visites |
+| `PATCH` | `/api/links/{slug}` | Change la destination ou le titre ; met aussi à jour le cache Redis |
+| `DELETE` | `/api/links/{slug}` | Supprime le lien de PostgreSQL et ses clés Redis |
+| `GET` | `/r/{slug}` | Redirige (307) vers l'adresse d'origine et compte la visite |
+| `GET` | `/health` | État des connexions ; répond 503 si une base est injoignable |
+| `GET` | `/docs` | Documentation Swagger |
 
----
-
-## 🌐 Déploiement sur Serveur (VPS)
+## Déploiement sur un serveur
 
 ### GitHub Actions
 
