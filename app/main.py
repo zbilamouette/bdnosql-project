@@ -14,21 +14,17 @@ logger = logging.getLogger("swiftlink")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage application startup and shutdown lifecycle."""
-    logger.info("Initializing database pools...")
     await init_db()
-    logger.info("Application started successfully.")
+    logger.info("Connecté à PostgreSQL et Redis.")
     yield
-    logger.info("Closing database pools...")
     await close_db()
-    logger.info("Application shutdown complete.")
 
 
 app = FastAPI(
-    title="SwiftLink API — URL Shortener & Analytics",
+    title="SwiftLink",
     description=(
-        "Architecture hybride de persistance : PostgreSQL (source de vérité relationnelle ACID) "
-        "et Redis (cache de redirection en mémoire sub-milliseconde & compteurs atomiques temps réel)."
+        "Raccourcisseur de liens. Les liens sont stockés dans PostgreSQL ; "
+        "Redis garde une copie des adresses et compte les visites."
     ),
     version="2.0.0",
     lifespan=lifespan,
