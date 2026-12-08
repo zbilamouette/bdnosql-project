@@ -358,6 +358,22 @@ docker compose exec redis redis-cli ZREVRANGE popular_urls 0 -1 WITHSCORES</pre>
     }
     setTimeout(() => { text.textContent = label; }, 1500);
   });
+
+  // Fenêtre Modifier : pré-remplie avec la destination et le titre du lien.
+  const dialog = document.getElementById('edit-dialog');
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit]');
+    if (btn) {
+      const slug = btn.dataset.edit;
+      document.getElementById('edit-form').action = `/links/${encodeURIComponent(slug)}/edit`;
+      document.getElementById('edit-slug').textContent = `/r/${slug}`;
+      document.getElementById('edit-url').value = btn.dataset.url;
+      document.getElementById('edit-name').value = btn.dataset.title;
+      dialog.showModal();
+      document.getElementById('edit-url').select();
+    }
+    if (e.target.closest('[data-close]') || e.target === dialog) dialog.close();
+  });
 </script>
 </body>
 </html>
