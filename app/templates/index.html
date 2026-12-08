@@ -318,6 +318,23 @@ docker compose exec postgres psql -U app -d nosql -c "SELECT id, slug, target_ur
 docker compose exec redis redis-cli KEYS "url:*"
 docker compose exec redis redis-cli ZREVRANGE popular_urls 0 -1 WITHSCORES</pre>
   </details>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form method="post" id="edit-form">
+      <h3 id="edit-title">Modifier <span class="slug" id="edit-slug"></span></h3>
+      <label class="field-label" for="edit-url">Destination</label>
+      <input class="input" type="url" id="edit-url" name="target_url" required autocomplete="off">
+      <label class="field-label" for="edit-name">Titre</label>
+      <input class="input" type="text" id="edit-name" name="title" maxlength="200" placeholder="Vide : le nom de domaine" autocomplete="off">
+      <div class="dialog-actions">
+        <button type="button" class="btn-ghost" data-close>Annuler</button>
+        <button type="submit" class="btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
 </div>
+
+
 </body>
 </html>
