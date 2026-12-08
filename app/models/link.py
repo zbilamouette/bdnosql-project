@@ -1,24 +1,26 @@
+import re
 from datetime import datetime
+from urllib.parse import urlparse
+
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 class LinkCreate(BaseModel):
-    """Schema for creating a short link."""
     target_url: HttpUrl = Field(
         ...,
-        description="Original target URL to shorten (must include http:// or https://)",
+        description="Adresse à raccourcir, avec http:// ou https://",
         examples=["https://github.com"],
     )
     title: str | None = Field(
         default=None,
         max_length=200,
-        description="Optional title or description for this URL",
+        description="Titre affiché dans la liste ; par défaut le nom de domaine",
     )
     custom_slug: str | None = Field(
         default=None,
         min_length=3,
         max_length=64,
-        description="Optional custom slug (alphanumeric, dashes and underscores only)",
+        description="Fin de l'adresse courte : lettres, chiffres, - et _",
     )
 
     @field_validator("custom_slug")
@@ -30,10 +32,7 @@ class LinkCreate(BaseModel):
         if not cleaned:
             return None
 
-        # Si l'utilisateur a entré une URL complète (ex: http://youyou ou http://host/r/youyou)
-        import re
-        from urllib.parse import urlparse
-
+        # On accepte aussi une adresse collée en entier : http://hote/r/abc -> abc
         if cleaned.startswith(("http://", "https://")):
             parsed = urlparse(cleaned)
             path = parsed.path.strip("/")
@@ -44,9 +43,7 @@ class LinkCreate(BaseModel):
             elif parsed.netloc:
                 cleaned = parsed.netloc.split(":")[0]
 
-        # Si préfixé par /r/ ou /
-        if cleaned.startswith("/"):
-            cleaned = cleaned.lstrip("/")
+        cleaned = cleaned.lstrip("/")
         if cleaned.startswith("r/"):
             cleaned = cleaned[2:].lstrip("/")
 
@@ -68,8 +65,13 @@ class LinkCreate(BaseModel):
         return cleaned
 
 
+class LinkUpdate(BaseModel):
+    """L'adresse courte ne change pas : seuls la destination et le titre sont modifiables."""
+    target_url: HttpUrl = Field(..., description="Nouvelle adresse de destination")
+    title: str | None = Field(default=None, max_length=200, description="Vide : le nom de domaine")
+
+
 class LinkResponse(BaseModel):
-    """Schema for returning link data to clients."""
     id: int
     slug: str
     target_url: str
@@ -81,13 +83,11 @@ class LinkResponse(BaseModel):
 
 
 class PopularLink(BaseModel):
-    """Top ranking link from Redis sorted set."""
     slug: str
     clicks: int
 
 
 class DashboardData(BaseModel):
-    """Aggregated stats and link listings for the dashboard."""
     total_links: int
     total_clicks: int
     links: list[LinkResponse]
