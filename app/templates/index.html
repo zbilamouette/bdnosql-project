@@ -221,6 +221,30 @@
   </div>
   {% endif %}
 
+  <section class="hero">
+    <h1>Raccourcir un lien.</h1>
+    <p>URL stockée dans PostgreSQL, chaque visite comptée dans Redis.</p>
+  </section>
+
+  <form method="post" action="/submit">
+    <label class="bar">
+      <span class="visually-hidden">Adresse à raccourcir</span>
+      <input type="url" name="target_url" placeholder="Collez une adresse https://…" required autocomplete="off">
+      <button type="submit" class="btn-primary">Raccourcir</button>
+    </label>
+
+    <div class="options">
+      <label class="field">
+        <span>Titre</span>
+        <input type="text" name="title" maxlength="200" placeholder="facultatif" autocomplete="off">
+      </label>
+      <label class="field mono">
+        <span>/r/</span>
+        <input type="text" name="custom_slug" maxlength="64" placeholder="adresse-perso" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+  </form>
+
 </div>
 </body>
 </html>
