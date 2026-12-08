@@ -13,30 +13,23 @@ Vous pouvez vous mettre par équipe de 2 ou 3 pour faire ces réalisations, merc
 
 ---
 
-# ⚡ SwiftLink — Raccourcisseur d'URL & Analytics Temps Réel
+# SwiftLink
 
-**SwiftLink** est une application web moderne illustrant une **architecture de stockage hybride** conforme aux standards de l'ingénierie logicielle : elle associe un **SGBD relationnel (PostgreSQL 18)** pour la persistance ACID durable et un **magasin NoSQL en mémoire (Redis 8)** pour le cache sub-milliseconde et les compteurs atomiques temps réel.
+Un raccourcisseur de liens. On colle une adresse dans le formulaire, l'application renvoie une adresse courte (`/r/abc123`) et compte combien de fois elle est ouverte.
 
----
+Les données vivent dans deux bases :
 
-## 🏗️ Architecture & Rôle des Systèmes
+| Service | Image | Ce qu'il fait |
+| :--- | :--- | :--- |
+| `api` | Python 3.13, FastAPI | Sert la page web et l'API. |
+| `postgres` | `postgres:18-alpine` | Table `urls` : slug unique, adresse d'origine, titre, date de création. C'est la base qui fait foi. |
+| `redis` | `redis:8-alpine` | Copie des adresses (`url:{slug}`) pour rediriger sans passer par PostgreSQL, compteur de visites par lien (`clicks:{slug}`) et classement des liens (`popular_urls`, un sorted set). |
 
-Chaque système remplit un rôle technique précis et non redondant :
+Si Redis perd une adresse, la redirection la relit dans PostgreSQL et la remet en cache.
 
-| Service | Image / Techno | Rôle Architectural | Justification Technique |
-| :--- | :--- | :--- | :--- |
-| **`api`** | Python 3.13 + FastAPI | Serveur web asynchrone & API REST | Gestion non-bloquante avec `psycopg_pool` async et `redis.asyncio`. |
-| **`postgres`** | `postgres:18-alpine` | Stockage relationnel persistant (table `urls`) | **Source de vérité durable** : contrainte d'unicité sur les slugs, horodatage, transactions ACID. |
-| **`redis`** | `redis:8-alpine` | Magasin NoSQL clé-valeur en mémoire | **Performance & Analytics** : cache de redirection (`url:{slug}`), compteurs de clics atomiques (`INCR clicks:{slug}`), classement dynamique en direct via Sorted Set (`popular_urls`). |
+## Lancer le projet
 
----
-
-## 🚀 Lancer le Projet
-
-### Prérequis
-- Docker et Docker Compose installés sur votre machine.
-
-### Démarrage en 1 commande
+Il faut Docker et Docker Compose.
 
 ```bash
 git clone <url-du-repo>
@@ -44,12 +37,11 @@ cd bdnosql-project
 docker compose up --build
 ```
 
-L'application démarre et initialise automatiquement les tables et connexions :
-- **Interface Web interactive** : [http://localhost:8000](http://localhost:8000)
-- **Documentation OpenAPI (Swagger)** : [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Endpoint Healthcheck** : [http://localhost:8000/health](http://localhost:8000/health)
+La table est créée au démarrage. Ensuite :
 
----
+- la page : http://localhost:8000
+- la documentation de l'API : http://localhost:8000/docs
+- l'état des connexions : http://localhost:8000/health
 
 ## 🔍 Vérifier la Persistance (Démo Soutenance)
 
