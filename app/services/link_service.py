@@ -7,44 +7,42 @@ from psycopg.errors import UniqueViolation
 
 from app.core.config import get_settings
 from app.core.database import get_pg_connection, get_redis
-from app.models.link import DashboardData, LinkCreate, LinkResponse, PopularLink
+from app.models.link import DashboardData, LinkCreate, LinkResponse, LinkUpdate, PopularLink
 
 logger = logging.getLogger(__name__)
 
 ALPHABET = string.ascii_lowercase + string.digits
 
 
+def _title_or_domain(title: str | None, url: str) -> str:
+    if title and title.strip():
+        return title.strip()
+    return urlparse(url).netloc or url[:50]
+
+
 def generate_random_slug(length: int = 6) -> str:
-    """Generate a clean, url-safe random slug."""
     return "".join(secrets.choice(ALPHABET) for _ in range(length))
 
 
 class SlugAlreadyExistsError(Exception):
-    """Raised when a slug is already taken."""
     pass
 
 
 class LinkNotFoundError(Exception):
-    """Raised when a short link is not found."""
     pass
 
 
 async def create_short_link(data: LinkCreate) -> LinkResponse:
-    """Create a new short link, persist in PostgreSQL and cache in Redis."""
+    """Insère le lien dans PostgreSQL puis le met en cache dans Redis."""
     settings = get_settings()
     redis = get_redis()
     target_url_str = str(data.target_url)
 
-    # Determine title
-    if data.title and data.title.strip():
-        title = data.title.strip()
-    else:
-        parsed = urlparse(target_url_str)
-        title = parsed.netloc or target_url_str[:50]
+    title = _title_or_domain(data.title, target_url_str)
 
     slug = data.custom_slug if data.custom_slug else generate_random_slug()
 
-    # Retry generation up to 3 times if collision with random slug
+    # Slug tiré au hasard déjà pris : on retente, 4 essais au total.
     for attempt in range(4):
         try:
             async with get_pg_connection() as conn:
@@ -65,7 +63,7 @@ async def create_short_link(data: LinkCreate) -> LinkResponse:
                 raise RuntimeError("Impossible de générer un slug unique. Veuillez réessayer.")
             slug = generate_random_slug()
 
-    # Populate Redis: cache URL + init click counter
+    # PostgreSQL fait foi ; Redis sert la redirection et compte les visites.
     pipe = redis.pipeline()
     pipe.set(f"url:{row['slug']}", target_url_str)
     pipe.setnx(f"clicks:{row['slug']}", 0)
@@ -86,15 +84,13 @@ async def create_short_link(data: LinkCreate) -> LinkResponse:
 
 
 async def resolve_slug_and_record_click(slug: str) -> str:
-    """Resolve a short slug to its target URL and record atomic click metrics in Redis."""
+    """Renvoie l'adresse d'origine et compte la visite."""
     redis = get_redis()
     slug = slug.strip().lower()
 
-    # 1. Fast path: check Redis cache
     target_url = await redis.get(f"url:{slug}")
 
-    # 2. Slow path: check PostgreSQL on cache miss
-    if not target_url:
+    if not target_url:  # absent du cache : on relit PostgreSQL
         async with get_pg_connection() as conn:
             cursor = await conn.execute(
                 "SELECT target_url FROM urls WHERE slug = %s",
@@ -105,10 +101,8 @@ async def resolve_slug_and_record_click(slug: str) -> str:
                 raise LinkNotFoundError(f"Lien court inexistant pour le slug '{slug}'.")
             target_url = row["target_url"]
 
-        # Re-populate Redis cache
         await redis.set(f"url:{slug}", target_url)
 
-    # 3. Atomically increment metrics in Redis
     pipe = redis.pipeline()
     pipe.incr(f"clicks:{slug}")
     pipe.zincrby("popular_urls", 1, slug)
@@ -118,11 +112,10 @@ async def resolve_slug_and_record_click(slug: str) -> str:
 
 
 async def get_dashboard_data() -> DashboardData:
-    """Aggregate links from PostgreSQL and real-time click metrics from Redis."""
+    """Les 50 derniers liens (PostgreSQL) avec leurs visites (Redis)."""
     settings = get_settings()
     redis = get_redis()
 
-    # Query PostgreSQL
     async with get_pg_connection() as conn:
         cursor = await conn.execute(
             """
@@ -142,7 +135,7 @@ async def get_dashboard_data() -> DashboardData:
             popular_links=[],
         )
 
-    # Query Redis in pipeline for high performance
+    # Un seul aller-retour Redis pour tous les compteurs.
     pipe = redis.pipeline()
     for row in rows:
         pipe.get(f"clicks:{row['slug']}")
@@ -172,7 +165,7 @@ async def get_dashboard_data() -> DashboardData:
             )
         )
 
-    # Top popular links from Redis sorted set
+    # Les 5 plus visités, depuis le sorted set.
     top_raw = await redis.zrevrange("popular_urls", 0, 4, withscores=True)
     popular_links = [
         PopularLink(slug=slug, clicks=int(score))
@@ -186,3 +179,34 @@ async def get_dashboard_data() -> DashboardData:
         links=links,
         popular_links=popular_links,
     )
+
+
+async def delete_link(slug: str) -> None:
+    """Supprime le lien de PostgreSQL, puis son cache et ses compteurs dans Redis."""
+    slug = slug.strip().lower()
+    async with get_pg_connection() as conn:
+        cursor = await conn.execute("DELETE FROM urls WHERE slug = %s RETURNING id", (slug,))
+        if await cursor.fetchone() is None:
+            raise LinkNotFoundError(f"Lien court inexistant pour le slug '{slug}'.")
+
+    pipe = get_redis().pipeline()
+    pipe.delete(f"url:{slug}", f"clicks:{slug}")
+    pipe.zrem("popular_urls", slug)
+    await pipe.execute()
+
+
+async def update_link(slug: str, data: LinkUpdate) -> None:
+    """Met à jour PostgreSQL, puis remplace l'adresse en cache dans Redis."""
+    slug = slug.strip().lower()
+    target_url = str(data.target_url)
+    title = _title_or_domain(data.title, target_url)
+    async with get_pg_connection() as conn:
+        cursor = await conn.execute(
+            "UPDATE urls SET target_url = %s, title = %s WHERE slug = %s RETURNING id",
+            (target_url, title, slug),
+        )
+        if await cursor.fetchone() is None:
+            raise LinkNotFoundError(f"Lien court inexistant pour le slug '{slug}'.")
+
+    # Sans ça, la redirection continuerait d'envoyer vers l'ancienne adresse.
+    await get_redis().set(f"url:{slug}", target_url)
