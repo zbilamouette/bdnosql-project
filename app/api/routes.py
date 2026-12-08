@@ -3,17 +3,19 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Form, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
 from app.core.config import get_settings
 from app.core.database import check_health
-from app.models.link import DashboardData, LinkCreate, LinkResponse
+from app.models.link import DashboardData, LinkCreate, LinkResponse, LinkUpdate
 from app.services.link_service import (
     LinkNotFoundError,
     SlugAlreadyExistsError,
     create_short_link,
+    delete_link,
+    update_link,
     get_dashboard_data,
     resolve_slug_and_record_click,
 )
@@ -28,7 +30,6 @@ router = APIRouter()
 
 @router.get("/", response_class=HTMLResponse)
 async def home_page(request: Request, error: str | None = None, success: str | None = None):
-    """Render the minimalist dashboard UI with Simple.css."""
     dashboard = await get_dashboard_data()
     settings = get_settings()
     return templates.TemplateResponse(
@@ -49,7 +50,7 @@ async def submit_form(
     title: str | None = Form(default=None),
     custom_slug: str | None = Form(default=None),
 ):
-    """Handle standard HTML form submissions and redirect back to the home page."""
+    """Formulaire HTML : crée le lien puis renvoie vers l'accueil avec un message."""
     try:
         payload = LinkCreate(
             target_url=target_url,
@@ -77,14 +78,64 @@ async def submit_form(
         )
 
 
+@router.post("/links/{slug}/delete", response_class=RedirectResponse)
+async def delete_from_form(slug: str):
+    """Bouton Supprimer de la page : supprime puis revient à l'accueil."""
+    try:
+        await delete_link(slug)
+    except LinkNotFoundError:
+        pass  # déjà supprimé (double clic, autre onglet) : rien à signaler
+    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/links/{slug}/edit", response_class=RedirectResponse)
+async def edit_from_form(
+    slug: str,
+    target_url: str = Form(...),
+    title: str | None = Form(default=None),
+):
+    """Fenêtre Modifier de la page : enregistre puis revient à l'accueil."""
+    try:
+        await update_link(slug, LinkUpdate(target_url=target_url, title=title))
+    except ValidationError:
+        msg = "Adresse invalide : elle doit commencer par http:// ou https://."
+        return RedirectResponse(url=f"/?error={quote_plus(msg)}", status_code=status.HTTP_303_SEE_OTHER)
+    except LinkNotFoundError as exc:
+        return RedirectResponse(url=f"/?error={quote_plus(str(exc))}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.patch(
+    "/api/links/{slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Modifier la destination ou le titre d'un lien",
+)
+async def api_update_link(slug: str, payload: LinkUpdate):
+    try:
+        await update_link(slug, payload)
+    except LinkNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/api/links/{slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Supprimer un lien court",
+)
+async def api_delete_link(slug: str):
+    try:
+        await delete_link(slug)
+    except LinkNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
 @router.post(
     "/api/links",
     response_model=LinkResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a shortened link",
+    summary="Créer un lien court",
 )
 async def api_create_link(payload: LinkCreate):
-    """Create a shortened link, persist in PostgreSQL and cache in Redis."""
     try:
         return await create_short_link(payload)
     except SlugAlreadyExistsError as exc:
@@ -102,10 +153,9 @@ async def api_create_link(payload: LinkCreate):
 @router.get(
     "/api/links",
     response_model=DashboardData,
-    summary="Get all links and metrics",
+    summary="Lister les liens et leurs visites",
 )
 async def api_get_links():
-    """Fetch all stored links from PostgreSQL merged with Redis real-time analytics."""
     return await get_dashboard_data()
 
 
@@ -113,10 +163,9 @@ async def api_get_links():
     "/r/{slug}",
     response_class=RedirectResponse,
     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
-    summary="Redirect short link to original target URL",
+    summary="Rediriger vers l'adresse d'origine",
 )
 async def redirect_to_target(slug: str):
-    """Resolve slug from Redis (or fallback PostgreSQL) and increment real-time click metrics."""
     try:
         target_url = await resolve_slug_and_record_click(slug)
         return RedirectResponse(url=target_url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
@@ -129,11 +178,13 @@ async def redirect_to_target(slug: str):
 
 @router.get(
     "/health",
-    summary="Check system and database health",
+    summary="État des connexions PostgreSQL et Redis",
 )
 async def health():
-    """Verify connectivity to PostgreSQL and Redis."""
     status_report = await check_health()
     all_ok = all(v == "ok" for v in status_report.values())
     http_code = status.HTTP_200_OK if all_ok else status.HTTP_503_SERVICE_UNAVAILABLE
-    return {"status": "ok" if all_ok else "degraded", "services": status_report}
+    return JSONResponse(
+        status_code=http_code,
+        content={"status": "ok" if all_ok else "degraded", "services": status_report},
+    )
