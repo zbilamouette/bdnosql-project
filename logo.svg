@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256">
+  <rect width="32" height="32" rx="9" fill="#000"/>
+  <g fill="none" stroke="#f6f4ef" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- deux maillons d'une chaîne, rapprochés : un lien raccourci -->
+    <path d="M14.2 12.4 16 10.6a4 4 0 0 1 5.6 5.6l-1.8 1.8"/>
+    <path d="M17.8 19.6 16 21.4a4 4 0 0 1-5.6-5.6l1.8-1.8"/>
+    <path d="M13.8 18.2 18.2 13.8"/>
+  </g>
+</svg>
