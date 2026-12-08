@@ -124,6 +124,34 @@ Les données restent intactes. Pour réinitialiser complètement l'environnement
 
 ## 🌐 Déploiement sur Serveur (VPS)
 
+### GitHub Actions
+
+Le workflow [deploy.yml](.github/workflows/deploy.yml), adapté de celui de
+`main`, déploie chaque push sur `main-final` dans `/var/www/nosql`, sur
+https://nosql.ggelpm.fr. Il peut aussi être lancé manuellement depuis Actions.
+Il remplace donc l'application actuellement déployée à cette adresse.
+
+Il réutilise les secrets `VPS_SSH_KEY` et `POSTGRES_PASSWORD`, ainsi que
+`VPS_HOST`, `VPS_USER` et `VPS_PORT` (secrets ou variables, port 22 par défaut).
+`POSTGRES_USER`, `POSTGRES_DB` et `API_PORT` gardent les mêmes valeurs par
+défaut que le workflow de `main`. Aucun secret MongoDB n'est nécessaire.
+
+L'envoi se fait via tar et SSH, sans rsync. Les fichiers sont écrasés sans
+nettoyage global du dossier distant. Docker Compose reconstruit l'API et
+retire les conteneurs devenus inutiles, notamment MongoDB. Le contrôle final
+vérifie la connexion à PostgreSQL et à Redis.
+
+Le workflow fixe `BASE_URL=https://nosql.ggelpm.fr` et `API_BIND=127.0.0.1`.
+La configuration nginx existante reste inchangée si le port de l'API ne
+change pas.
+
+**Données :** PostgreSQL 18 utilise le nouveau volume `pg18_data`. Les
+anciens volumes `pg_data` et `mongo_data` sont conservés, mais leurs données
+ne sont pas migrées vers SwiftLink. Un push ultérieur sur `main` peut
+redéployer l'ancienne application au même endroit.
+
+### Déploiement manuel
+
 Pour déployer sur un serveur distant (ex. VPS Debian/Ubuntu) :
 
 1. Cloner le dépôt sur le serveur :
