@@ -43,63 +43,47 @@ La table est créée au démarrage. Ensuite :
 - la documentation de l'API : http://localhost:8000/docs
 - l'état des connexions : http://localhost:8000/health
 
-## 🔍 Vérifier la Persistance (Démo Soutenance)
+## Vérifier la persistance
 
-Pour valider l'évaluation, ouvrez **deux terminaux distincts** pour vous connecter à chacun des moteurs de stockage.
+Créez un ou deux liens depuis la page, ouvrez-les, puis regardez dans chaque base depuis un terminal.
 
-### Terminal 1 — PostgreSQL (Relationnel ACID)
+### PostgreSQL
 
-Connectez-vous au conteneur PostgreSQL :
 ```bash
 docker compose exec postgres psql -U app -d nosql
 ```
 
-Puis exécutez la requête SQL :
 ```sql
 SELECT id, slug, target_url, created_at FROM urls;
 ```
-> **Constat** : Chaque lien créé via le formulaire y est enregistré avec son identifiant unique auto-incrémenté et son horodatage de création.
 
----
+Chaque lien créé depuis le formulaire a une ligne, avec son identifiant et sa date de création.
 
-### Terminal 2 — Redis (NoSQL / En Mémoire)
+### Redis
 
-Connectez-vous au conteneur Redis :
 ```bash
 docker compose exec redis redis-cli
 ```
 
-Interrogez les clés, compteurs et classements :
 ```redis
-# 1. Lister les clés en cache
 KEYS *
-
-# 2. Vérifier la valeur d'une redirection en cache
-GET url:<votre_slug>
-
-# 3. Consulter le compteur atomique de clics pour ce lien
-GET clicks:<votre_slug>
-
-# 4. Consulter le classement des liens les plus visités (Sorted Set)
+GET url:<slug>
+GET clicks:<slug>
 ZREVRANGE popular_urls 0 -1 WITHSCORES
 ```
-> **Constat** : Dès qu'un utilisateur clique sur un lien court (`/r/<slug>`), Redis incrémente instantanément le compteur en mémoire via `INCR` sans impacter les performances de la base SQL.
 
----
+Chaque ouverture de `/r/<slug>` fait un `INCR` sur `clicks:<slug>` et un `ZINCRBY` sur `popular_urls`. PostgreSQL n'est pas touché.
 
-### Résistance au Redémarrage
+### Après un redémarrage
 
-Les deux bases utilisent des volumes Docker nommés (`pg18_data` et `redis_data` avec persistance AOF activée) :
+Les deux bases écrivent dans des volumes Docker nommés (`pg18_data`, et `redis_data` avec l'AOF activé) :
+
 ```bash
-# Arrêter les conteneurs
 docker compose down
-
-# Relancer
 docker compose up -d
 ```
-Les données restent intactes. Pour réinitialiser complètement l'environnement, utilisez `docker compose down -v`.
 
----
+Les liens et les compteurs sont toujours là. `docker compose down -v` efface tout.
 
 ## 📡 API REST
 
